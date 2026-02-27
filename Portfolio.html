@@ -1,0 +1,952 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Vito — WordPress Developer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300;1,400&family=DM+Mono:wght@300;400&display=swap" rel="stylesheet">
+<style>
+/* ══════════════════════════════════════
+   VARIABLES & RESET
+══════════════════════════════════════ */
+:root {
+  --bg: #080808;
+  --bg2: #0d0d12;
+  --bg3: #111118;
+  --surface: #16161e;
+  --border: #1e1e2a;
+  --accent: #1e3a5f;
+  --accent2: #274d7a;
+  --accent-bright: #3d6494;
+  --accent-dim: rgba(30,58,95,0.15);
+  --text: #dde3ed;
+  --muted: #545868;
+  --muted2: #7e8598;
+  --faint: #22222e;
+  --serif: 'Cormorant Garamond', Georgia, serif;
+  --mono: 'DM Mono', monospace;
+  --pad: 64px;
+  --max: 1240px;
+}
+*, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+html { scroll-behavior:smooth; }
+body {
+  background:var(--bg);
+  color:var(--text);
+  font-family:var(--mono);
+  font-size:15px;
+  line-height:1.7;
+  letter-spacing:.02em;
+  cursor:none;
+  overflow-x:hidden;
+}
+body.menu-open { overflow:hidden; }
+body::before {
+  content:'';
+  position:fixed; inset:0;
+  background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");
+  pointer-events:none; z-index:1000; opacity:.5;
+}
+
+/* ══════════════════════════════════════
+   CURSOR
+══════════════════════════════════════ */
+.cursor { position:fixed; width:7px; height:7px; background:var(--accent-bright); border-radius:50%; pointer-events:none; z-index:9999; transform:translate(-50%,-50%); }
+.cursor-ring { position:fixed; width:30px; height:30px; border:1px solid rgba(61,100,148,0.5); border-radius:50%; pointer-events:none; z-index:9998; transform:translate(-50%,-50%); transition:width .3s,height .3s,border-color .3s; }
+@media(hover:none){ .cursor, .cursor-ring { display:none; } body { cursor:auto; } }
+
+/* ══════════════════════════════════════
+   NAV
+══════════════════════════════════════ */
+nav {
+  position:fixed; top:0; left:0; right:0; z-index:500;
+  padding:0 var(--pad);
+  border-bottom:1px solid transparent;
+  transition:border-color .4s,background .4s;
+}
+.nav-inner {
+  max-width:var(--max); margin:0 auto;
+  display:flex; justify-content:space-between; align-items:center;
+  padding:26px 0;
+}
+nav.scrolled { border-color:var(--border); background:rgba(8,8,8,0.95); backdrop-filter:blur(20px); }
+.nav-logo { font-family:var(--serif); font-size:20px; font-weight:300; color:var(--text); text-decoration:none; letter-spacing:.1em; z-index:601; position:relative; }
+.nav-logo span { color:var(--accent-bright); }
+.nav-links { display:flex; gap:36px; list-style:none; }
+.nav-links a { color:var(--muted); text-decoration:none; font-size:11px; letter-spacing:.18em; text-transform:uppercase; transition:color .3s; position:relative; }
+.nav-links a::after { content:''; position:absolute; bottom:-3px; left:0; width:0; height:1px; background:var(--accent-bright); transition:width .3s; }
+.nav-links a:hover { color:var(--accent-bright); }
+.nav-links a:hover::after { width:100%; }
+.nav-cta { padding:10px 24px; border:1px solid var(--border); color:var(--muted); text-decoration:none; font-size:11px; letter-spacing:.18em; text-transform:uppercase; transition:all .3s; }
+.nav-cta:hover { border-color:var(--accent-bright); color:var(--accent-bright); }
+
+/* Hamburger */
+.hamburger {
+  display:none;
+  flex-direction:column; justify-content:center; gap:5px;
+  width:36px; height:36px;
+  background:none; border:none; cursor:pointer; z-index:601; position:relative; padding:4px;
+}
+.hamburger span {
+  display:block; width:100%; height:1px;
+  background:var(--text);
+  transition:transform .35s ease, opacity .25s ease, width .3s ease;
+  transform-origin:center;
+}
+.hamburger.active span:nth-child(1) { transform:translateY(6px) rotate(45deg); }
+.hamburger.active span:nth-child(2) { opacity:0; width:0; }
+.hamburger.active span:nth-child(3) { transform:translateY(-6px) rotate(-45deg); }
+
+/* Side Drawer */
+.drawer-overlay {
+  position:fixed; inset:0; background:rgba(0,0,0,0.7);
+  z-index:590; opacity:0; pointer-events:none;
+  transition:opacity .4s ease;
+  backdrop-filter:blur(4px);
+}
+.drawer-overlay.active { opacity:1; pointer-events:all; }
+
+.drawer {
+  position:fixed; top:0; right:0; bottom:0;
+  width:min(320px, 85vw);
+  background:var(--bg2);
+  border-left:1px solid var(--border);
+  z-index:600;
+  display:flex; flex-direction:column;
+  padding:100px 40px 48px;
+  transform:translateX(100%);
+  transition:transform .4s cubic-bezier(.4,0,.2,1);
+}
+.drawer.active { transform:translateX(0); }
+
+.drawer-links { list-style:none; display:flex; flex-direction:column; gap:0; flex:1; }
+.drawer-links li { border-bottom:1px solid var(--faint); }
+.drawer-links a {
+  display:flex; align-items:center; justify-content:space-between;
+  padding:20px 0;
+  color:var(--muted2); text-decoration:none;
+  font-size:13px; letter-spacing:.18em; text-transform:uppercase;
+  transition:color .3s;
+}
+.drawer-links a .drawer-num { font-family:var(--serif); font-size:22px; font-weight:300; color:var(--faint); transition:color .3s; }
+.drawer-links a:hover { color:var(--accent-bright); }
+.drawer-links a:hover .drawer-num { color:var(--accent-bright); }
+
+.drawer-cta {
+  display:block; margin-top:40px; padding:16px 24px;
+  background:var(--accent); color:#dde3ed; text-decoration:none;
+  font-size:11px; letter-spacing:.18em; text-transform:uppercase;
+  text-align:center; transition:background .3s;
+}
+.drawer-cta:hover { background:var(--accent2); }
+
+.drawer-footer { margin-top:40px; padding-top:24px; border-top:1px solid var(--faint); }
+.drawer-footer p { font-size:11px; color:var(--muted); line-height:1.7; }
+.drawer-footer a { color:var(--accent-bright); text-decoration:none; }
+
+/* ══════════════════════════════════════
+   LAYOUT HELPERS
+══════════════════════════════════════ */
+.section-wrap { padding:120px 0; max-width:var(--max); margin:0 auto; width:100%; }
+.section-label { font-size:11px; letter-spacing:.25em; text-transform:uppercase; color:var(--accent-bright); margin-bottom:20px; display:flex; align-items:center; gap:12px; }
+.section-label::before { content:''; display:inline-block; width:24px; height:1px; background:var(--accent-bright); }
+.section-divider { width:100%; height:1px; background:var(--border); }
+
+.btn-primary { display:inline-block; padding:14px 38px; background:var(--accent); color:#dde3ed; text-decoration:none; font-size:11px; letter-spacing:.18em; text-transform:uppercase; font-family:var(--mono); transition:background .3s,transform .2s; border:none; cursor:none; }
+.btn-primary:hover { background:var(--accent2); transform:translateY(-2px); }
+.btn-ghost { display:inline-flex; align-items:center; gap:10px; padding:14px 0; color:var(--muted); text-decoration:none; font-size:11px; letter-spacing:.18em; text-transform:uppercase; border-bottom:1px solid var(--faint); transition:color .3s,border-color .3s; }
+.btn-ghost:hover { color:var(--text); border-color:var(--muted2); }
+
+.reveal { opacity:0; transform:translateY(28px); transition:opacity .9s ease,transform .9s ease; }
+.reveal.visible { opacity:1; transform:translateY(0); }
+.reveal-delay-1 { transition-delay:.12s; }
+.reveal-delay-2 { transition-delay:.24s; }
+.reveal-delay-3 { transition-delay:.36s; }
+
+/* ══════════════════════════════════════
+   HERO
+══════════════════════════════════════ */
+#home {
+  min-height:100vh;
+  display:flex; flex-direction:column; justify-content:center; align-items:center;
+  padding:160px var(--pad) 100px;
+  position:relative; overflow:hidden;
+}
+.hero-inner { max-width:var(--max); width:100%; }
+.hero-line { position:absolute; top:0; width:1px; height:100%; }
+.hero-line-1 { right:12%; background:linear-gradient(to bottom, transparent, var(--border) 25%, var(--border) 75%, transparent); }
+.hero-line-2 { right:35%; background:linear-gradient(to bottom, transparent, var(--faint) 20%, var(--faint) 80%, transparent); }
+.hero-glow { position:absolute; top:20%; right:8%; width:400px; height:400px; background:radial-gradient(circle, rgba(30,58,95,0.12) 0%, transparent 70%); pointer-events:none; }
+
+.hero-eyebrow { font-size:11px; letter-spacing:.28em; text-transform:uppercase; color:var(--accent-bright); margin-bottom:36px; opacity:0; animation:fadeUp .9s .2s forwards; display:flex; align-items:center; gap:14px; }
+.hero-eyebrow::before { content:''; width:32px; height:1px; background:var(--accent-bright); }
+.hero-title { font-family:var(--serif); font-size:clamp(52px,9.5vw,140px); font-weight:300; line-height:.93; letter-spacing:-.025em; max-width:1000px; opacity:0; animation:fadeUp .9s .4s forwards; }
+.hero-title em { font-style:italic; color:var(--accent-bright); }
+.hero-sub { margin-top:52px; max-width:460px; color:var(--muted2); line-height:1.9; font-size:14px; opacity:0; animation:fadeUp .9s .6s forwards; }
+.hero-cta { display:flex; gap:24px; margin-top:60px; align-items:center; flex-wrap:wrap; opacity:0; animation:fadeUp .9s .8s forwards; }
+
+.hero-stats { display:flex; gap:0; margin-top:100px; border-top:1px solid var(--border); padding-top:48px; opacity:0; animation:fadeUp .9s 1s forwards; }
+.stat-item { flex:1; padding-right:40px; border-right:1px solid var(--border); margin-right:40px; }
+.stat-item:last-child { border-right:none; margin-right:0; padding-right:0; }
+.stat-num { font-family:var(--serif); font-size:clamp(36px,4vw,52px); font-weight:300; color:var(--text); line-height:1; letter-spacing:-.02em; }
+.stat-num span { color:var(--accent-bright); }
+.stat-label { font-size:10px; letter-spacing:.15em; text-transform:uppercase; color:var(--muted); margin-top:8px; }
+
+.hero-scroll { position:absolute; bottom:48px; right:var(--pad); display:flex; flex-direction:column; align-items:center; gap:12px; color:var(--muted); font-size:10px; letter-spacing:.2em; text-transform:uppercase; opacity:0; animation:fadeUp .9s 1.4s forwards; }
+.scroll-dot { width:1px; height:48px; background:var(--faint); position:relative; overflow:hidden; }
+.scroll-dot::after { content:''; position:absolute; top:-100%; left:0; width:100%; height:100%; background:var(--accent-bright); animation:scrollAnim 2s 2s ease-in-out infinite; }
+@keyframes scrollAnim { 0%{top:-100%} 100%{top:100%} }
+
+/* ══════════════════════════════════════
+   ABOUT
+══════════════════════════════════════ */
+#about { background:var(--bg2); padding:0 var(--pad); }
+.about-wrap { display:grid; grid-template-columns:1fr 1fr; gap:100px; align-items:start; }
+.about-heading { font-family:var(--serif); font-size:clamp(34px,4.5vw,60px); font-weight:300; line-height:1.08; letter-spacing:-.01em; margin-bottom:36px; }
+.about-text { color:var(--muted2); line-height:1.95; font-size:14px; }
+.about-text p+p { margin-top:20px; }
+.about-highlight { margin-top:40px; padding:28px 32px; border:1px solid var(--border); border-left:3px solid var(--accent); background:var(--accent-dim); }
+.about-highlight p { font-family:var(--serif); font-size:clamp(15px,1.5vw,18px); font-weight:300; line-height:1.7; font-style:italic; color:var(--text); }
+
+.skills-title { font-size:11px; letter-spacing:.2em; text-transform:uppercase; color:var(--muted); margin-bottom:32px; }
+.skill-item { display:flex; justify-content:space-between; align-items:center; padding:16px 0; border-bottom:1px solid var(--faint); }
+.skill-left { display:flex; align-items:center; gap:14px; }
+.skill-dot { width:4px; height:4px; border-radius:50%; background:var(--accent-bright); flex-shrink:0; }
+.skill-name { font-size:13px; }
+.skill-pct { font-size:11px; color:var(--accent-bright); }
+.skill-bar { width:80px; height:1px; background:var(--faint); position:relative; }
+.skill-fill { position:absolute; left:0; top:0; height:1px; background:var(--accent-bright); transform:scaleX(0); transform-origin:left; transition:transform 1.2s cubic-bezier(.4,0,.2,1); }
+
+.process-section { margin-top:56px; }
+.process-title { font-size:11px; letter-spacing:.2em; text-transform:uppercase; color:var(--muted); margin-bottom:28px; }
+.process-item { display:grid; grid-template-columns:48px 1fr; gap:24px; padding:24px 0; border-bottom:1px solid var(--faint); }
+.process-num { font-family:var(--serif); font-size:28px; font-weight:300; color:var(--faint); line-height:1.2; transition:color .3s; }
+.process-item:hover .process-num { color:var(--accent-bright); }
+.process-name { font-size:14px; color:var(--text); margin-bottom:6px; }
+.process-desc { font-size:13px; color:var(--muted); line-height:1.7; }
+
+.values-grid { display:grid; grid-template-columns:1fr 1fr; gap:2px; margin-top:80px; }
+.value-card { background:var(--bg3); padding:36px; border:1px solid var(--border); transition:background .3s,border-color .3s; }
+.value-card:hover { background:var(--surface); border-color:rgba(30,58,95,0.6); }
+.value-icon { font-size:22px; margin-bottom:16px; color:var(--accent-bright); }
+.value-name { font-size:14px; margin-bottom:10px; color:var(--text); }
+.value-desc { font-size:13px; color:var(--muted); line-height:1.7; }
+
+/* ══════════════════════════════════════
+   SERVICES
+══════════════════════════════════════ */
+#services { background:var(--bg); padding:0 var(--pad); }
+.services-header { display:grid; grid-template-columns:1fr 1fr; gap:80px; align-items:end; margin-bottom:80px; }
+.services-heading { font-family:var(--serif); font-size:clamp(34px,4.5vw,60px); font-weight:300; line-height:1.08; }
+.services-intro { color:var(--muted2); font-size:14px; line-height:1.9; }
+.services-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:2px; }
+.service-card { background:var(--bg2); border:1px solid var(--border); padding:48px 36px; position:relative; overflow:hidden; transition:background .4s,border-color .3s; }
+.service-card::after { content:''; position:absolute; bottom:0; left:0; width:0; height:2px; background:var(--accent-bright); transition:width .5s; }
+.service-card:hover { background:var(--surface); border-color:rgba(30,58,95,0.6); }
+.service-card:hover::after { width:100%; }
+.service-num { font-family:var(--serif); font-size:42px; font-weight:300; color:var(--faint); line-height:1; margin-bottom:24px; }
+.service-icon { font-size:28px; margin-bottom:16px; display:block; color:var(--accent-bright); }
+.service-name { font-family:var(--serif); font-size:22px; font-weight:300; margin-bottom:14px; }
+.service-desc { font-size:13px; color:var(--muted2); line-height:1.85; margin-bottom:24px; }
+.service-features { list-style:none; }
+.service-features li { font-size:12px; color:var(--muted); padding:7px 0; border-bottom:1px solid var(--faint); display:flex; align-items:center; gap:10px; }
+.service-features li::before { content:'—'; color:var(--accent-bright); font-size:9px; }
+
+/* ══════════════════════════════════════
+   PROJECTS
+══════════════════════════════════════ */
+#projects { background:var(--bg2); padding:0 var(--pad); }
+.projects-header { display:flex; justify-content:space-between; align-items:flex-end; margin-bottom:80px; }
+.projects-heading { font-family:var(--serif); font-size:clamp(34px,4.5vw,60px); font-weight:300; line-height:1.08; }
+.project-grid { display:grid; gap:2px; }
+.project-card { background:var(--bg3); border:1px solid var(--border); padding:52px; display:grid; grid-template-columns:80px 1fr auto; gap:40px; align-items:start; cursor:none; transition:background .4s,border-color .3s; position:relative; overflow:hidden; }
+.project-card::before { content:''; position:absolute; left:0; top:0; width:3px; height:0; background:var(--accent-bright); transition:height .5s cubic-bezier(.4,0,.2,1); }
+.project-card:hover { background:var(--surface); border-color:rgba(30,58,95,0.6); }
+.project-card:hover::before { height:100%; }
+.project-num { font-family:var(--serif); font-size:44px; font-weight:300; color:var(--faint); line-height:1; padding-top:6px; }
+.project-tags { display:flex; gap:8px; margin-bottom:14px; flex-wrap:wrap; }
+.tag { font-size:10px; letter-spacing:.15em; text-transform:uppercase; color:var(--accent-bright); border:1px solid rgba(61,100,148,0.35); padding:4px 12px; transition:background .3s; }
+.project-card:hover .tag { background:var(--accent-dim); }
+.project-name { font-family:var(--serif); font-size:clamp(20px,2vw,28px); font-weight:300; margin-bottom:10px; line-height:1.2; }
+.project-desc { font-size:13px; color:var(--muted2); line-height:1.85; max-width:600px; }
+.project-meta { display:flex; gap:24px; margin-top:20px; flex-wrap:wrap; }
+.project-meta-item { font-size:11px; }
+.project-meta-label { color:var(--muted); letter-spacing:.12em; text-transform:uppercase; margin-bottom:4px; }
+.project-meta-value { color:var(--text); }
+.project-right { display:flex; flex-direction:column; align-items:flex-end; justify-content:space-between; height:100%; gap:24px; }
+.project-arrow { font-size:28px; color:var(--faint); transition:color .3s,transform .3s; }
+.project-card:hover .project-arrow { color:var(--accent-bright); transform:translate(4px,-4px); }
+.project-result { font-size:11px; text-align:right; color:var(--muted); line-height:1.6; border:1px solid var(--faint); padding:10px 14px; }
+.project-result strong { display:block; color:var(--accent-bright); font-size:18px; font-family:var(--serif); font-weight:300; margin-bottom:2px; }
+
+/* ══════════════════════════════════════
+   CONTACTS
+══════════════════════════════════════ */
+#contatti { background:var(--bg); padding:0 var(--pad); }
+.contatti-wrap { display:grid; grid-template-columns:1fr 1fr; gap:100px; align-items:start; }
+.contact-heading { font-family:var(--serif); font-size:clamp(34px,4.5vw,60px); font-weight:300; line-height:1.08; margin-bottom:24px; }
+.contact-text { color:var(--muted2); font-size:14px; line-height:1.9; }
+.contact-info-list { margin-top:48px; }
+.contact-info-item { display:flex; align-items:flex-start; gap:20px; padding:22px 0; border-bottom:1px solid var(--border); text-decoration:none; color:var(--text); transition:color .3s; cursor:none; }
+.contact-info-item:first-child { border-top:1px solid var(--border); }
+.contact-info-item:hover { color:var(--accent-bright); }
+.ci-icon { width:36px; height:36px; border:1px solid var(--border); display:flex; align-items:center; justify-content:center; font-size:13px; color:var(--accent-bright); flex-shrink:0; transition:background .3s,border-color .3s; }
+.contact-info-item:hover .ci-icon { background:var(--accent-dim); border-color:rgba(61,100,148,0.5); }
+.ci-label { font-size:11px; color:var(--muted); letter-spacing:.15em; text-transform:uppercase; margin-bottom:4px; }
+.ci-value { font-size:14px; }
+.availability-badge { display:inline-flex; align-items:center; gap:10px; margin-top:36px; padding:12px 20px; border:1px solid rgba(100,200,120,0.3); background:rgba(100,200,120,0.06); }
+.avail-dot { width:7px; height:7px; border-radius:50%; background:#64c878; animation:pulse 2s infinite; }
+@keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.6;transform:scale(1.2)} }
+.avail-text { font-size:12px; color:#64c878; letter-spacing:.1em; }
+.form-row { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+.form-group { margin-bottom:20px; }
+.form-label { display:block; font-size:11px; letter-spacing:.2em; text-transform:uppercase; color:var(--muted); margin-bottom:10px; }
+.form-input,.form-select,.form-textarea { width:100%; background:var(--bg3); border:1px solid var(--border); color:var(--text); font-family:var(--mono); font-size:13px; padding:14px 18px; outline:none; transition:border-color .3s; resize:none; -webkit-appearance:none; }
+.form-input:focus,.form-select:focus,.form-textarea:focus { border-color:var(--accent-bright); }
+.form-input::placeholder,.form-textarea::placeholder { color:var(--muted); }
+.form-textarea { height:130px; }
+.form-select option { background:var(--bg3); }
+.form-footer { display:flex; justify-content:space-between; align-items:center; margin-top:8px; flex-wrap:wrap; gap:12px; }
+.form-note { font-size:12px; color:var(--muted); }
+
+/* ══════════════════════════════════════
+   FOOTER
+══════════════════════════════════════ */
+footer { background:var(--bg2); border-top:1px solid var(--border); padding:0 var(--pad); }
+.footer-inner { max-width:var(--max); margin:0 auto; }
+.footer-top { display:grid; grid-template-columns:1.5fr 1fr 1fr 1fr; gap:64px; padding:64px 0; border-bottom:1px solid var(--border); }
+.footer-logo { font-family:var(--serif); font-size:26px; font-weight:300; margin-bottom:16px; }
+.footer-logo span { color:var(--accent-bright); }
+.footer-tagline { font-size:13px; color:var(--muted); line-height:1.8; max-width:220px; }
+.footer-social { display:flex; gap:12px; margin-top:28px; }
+.social-btn { width:34px; height:34px; border:1px solid var(--border); display:flex; align-items:center; justify-content:center; font-size:11px; color:var(--muted); text-decoration:none; transition:all .3s; cursor:none; }
+.social-btn:hover { border-color:var(--accent-bright); color:var(--accent-bright); }
+.footer-col-title { font-size:11px; letter-spacing:.2em; text-transform:uppercase; color:var(--muted); margin-bottom:24px; }
+.footer-links { list-style:none; display:flex; flex-direction:column; gap:12px; }
+.footer-links a { font-size:13px; color:var(--muted2); text-decoration:none; transition:color .3s; }
+.footer-links a:hover { color:var(--accent-bright); }
+.footer-bottom { display:flex; justify-content:space-between; align-items:center; padding:24px 0; font-size:12px; color:var(--muted); }
+.footer-bottom-links { display:flex; gap:32px; }
+.footer-bottom-links a { color:var(--muted); text-decoration:none; transition:color .3s; }
+.footer-bottom-links a:hover { color:var(--accent-bright); }
+
+@keyframes fadeUp { from{opacity:0;transform:translateY(26px)} to{opacity:1;transform:translateY(0)} }
+
+/* ══════════════════════════════════════
+   RESPONSIVE — TABLET LANDSCAPE (≤1100px)
+══════════════════════════════════════ */
+@media(max-width:1100px){
+  :root{ --pad:48px; }
+  .about-wrap { gap:60px; }
+  .services-grid { grid-template-columns:1fr 1fr; }
+  .service-card:last-child { grid-column:1 / -1; }
+  .footer-top { grid-template-columns:1fr 1fr; gap:48px; }
+  .project-card { padding:40px; gap:28px; }
+}
+
+/* ══════════════════════════════════════
+   RESPONSIVE — TABLET PORTRAIT (≤768px)
+══════════════════════════════════════ */
+@media(max-width:768px){
+  :root{ --pad:32px; }
+  body { font-size:14px; cursor:auto; }
+
+  /* Nav: hide desktop links, show hamburger */
+  .nav-links, .nav-cta { display:none; }
+  .hamburger { display:flex; }
+  .nav-inner { padding:20px 0; }
+
+  /* Hero */
+  #home { padding:130px var(--pad) 80px; }
+  .hero-title { font-size:clamp(44px,10vw,72px); }
+  .hero-sub { margin-top:32px; max-width:100%; }
+  .hero-cta { margin-top:40px; }
+  .hero-stats { margin-top:60px; padding-top:32px; display:grid; grid-template-columns:1fr 1fr; gap:0; }
+  .stat-item { border-right:none; margin-right:0; padding-right:0; padding:24px 16px 24px 0; border-bottom:1px solid var(--border); }
+  .stat-item:nth-child(2n) { padding-left:16px; border-left:1px solid var(--border); }
+  .stat-item:last-child { border-bottom:none; }
+  .stat-item:nth-last-child(2) { border-bottom:none; }
+  .hero-scroll { display:none; }
+  .hero-line-2 { display:none; }
+
+  /* Sections */
+  .section-wrap { padding:80px 0; }
+  .about-wrap { grid-template-columns:1fr; gap:48px; }
+  .values-grid { grid-template-columns:1fr 1fr; }
+  .services-header { grid-template-columns:1fr; gap:24px; margin-bottom:48px; }
+  .services-grid { grid-template-columns:1fr; }
+  .service-card:last-child { grid-column:auto; }
+  .service-card { padding:36px 28px; }
+  .projects-header { flex-direction:column; gap:16px; align-items:flex-start; margin-bottom:48px; }
+  .project-card { grid-template-columns:56px 1fr; padding:28px; gap:20px; }
+  .project-right { display:none; }
+  .contatti-wrap { grid-template-columns:1fr; gap:48px; }
+
+  /* Footer */
+  .footer-top { grid-template-columns:1fr 1fr; gap:40px; padding:48px 0; }
+  .footer-bottom { flex-direction:column; gap:12px; text-align:center; padding:20px 0; }
+  .footer-bottom-links { gap:20px; }
+}
+
+/* ══════════════════════════════════════
+   RESPONSIVE — MOBILE (≤480px)
+══════════════════════════════════════ */
+@media(max-width:480px){
+  :root{ --pad:20px; }
+  body { font-size:13px; }
+
+  .nav-inner { padding:18px 0; }
+  .nav-logo { font-size:18px; }
+
+  #home { padding:110px var(--pad) 64px; }
+  .hero-eyebrow { font-size:9px; }
+  .hero-title { font-size:clamp(38px,11vw,56px); line-height:.98; }
+  .hero-sub { font-size:13px; }
+  .btn-primary, .btn-ghost { font-size:10px; }
+  .btn-primary { padding:12px 28px; }
+  .hero-stats { grid-template-columns:1fr 1fr; }
+  .stat-num { font-size:36px; }
+  .stat-label { font-size:9px; }
+
+  .section-wrap { padding:64px 0; }
+  .section-label { font-size:10px; }
+  .about-heading, .services-heading, .projects-heading, .contact-heading { font-size:clamp(30px,9vw,44px); }
+  .about-text, .service-desc, .project-desc, .contact-text { font-size:13px; }
+  .about-highlight { padding:20px 20px; }
+  .about-highlight p { font-size:15px; }
+
+  .values-grid { grid-template-columns:1fr; }
+  .value-card { padding:24px; }
+
+  .service-card { padding:28px 20px; }
+  .service-name { font-size:18px; }
+
+  .project-card { grid-template-columns:40px 1fr; padding:20px; gap:16px; }
+  .project-num { font-size:32px; }
+  .project-name { font-size:18px; }
+  .project-meta { gap:16px; }
+  .tag { font-size:8px; padding:3px 8px; }
+
+  .form-row { grid-template-columns:1fr; }
+  .contact-info-list { margin-top:28px; }
+
+  .footer-top { grid-template-columns:1fr; gap:32px; padding:40px 0; }
+  .footer-tagline { max-width:100%; }
+  .footer-bottom { font-size:11px; }
+  .footer-bottom span:last-child { display:none; }
+
+  .drawer { padding:90px 28px 40px; }
+  .drawer-links a { font-size:12px; padding:18px 0; }
+}
+</style>
+</head>
+<body>
+
+<div class="cursor" id="cursor"></div>
+<div class="cursor-ring" id="cursorRing"></div>
+
+<!-- DRAWER OVERLAY -->
+<div class="drawer-overlay" id="drawerOverlay"></div>
+
+<!-- SIDE DRAWER -->
+<aside class="drawer" id="drawer">
+  <ul class="drawer-links">
+    <li><a href="#home" class="drawer-link"><span>Home</span><span class="drawer-num">00</span></a></li>
+    <li><a href="#about" class="drawer-link"><span>About me</span><span class="drawer-num">01</span></a></li>
+    <li><a href="#services" class="drawer-link"><span>Servizi</span><span class="drawer-num">02</span></a></li>
+    <li><a href="#projects" class="drawer-link"><span>Progetti</span><span class="drawer-num">03</span></a></li>
+    <li><a href="#contatti" class="drawer-link"><span>Contatti</span><span class="drawer-num">04</span></a></li>
+  </ul>
+  <a href="#contatti" class="drawer-cta drawer-link">Lavoriamo insieme →</a>
+  <div class="drawer-footer">
+    <p>Vito — WordPress Developer<br>Trani, Puglia · Italia<br><a href="mailto:vito@example.com">vito@example.com</a></p>
+  </div>
+</aside>
+
+<!-- NAV -->
+<nav id="navbar">
+  <div class="nav-inner">
+    <a href="#home" class="nav-logo">Vito<span>.</span></a>
+    <ul class="nav-links">
+      <li><a href="#home">Home</a></li>
+      <li><a href="#about">About</a></li>
+      <li><a href="#services">Servizi</a></li>
+      <li><a href="#projects">Progetti</a></li>
+      <li><a href="#contatti">Contatti</a></li>
+    </ul>
+    <a href="#contatti" class="nav-cta">Lavoriamo insieme</a>
+    <button class="hamburger" id="hamburger" aria-label="Menu">
+      <span></span><span></span><span></span>
+    </button>
+  </div>
+</nav>
+
+<!-- ══ HERO ══ -->
+<section id="home">
+  <div class="hero-line hero-line-1"></div>
+  <div class="hero-line hero-line-2"></div>
+  <div class="hero-glow"></div>
+  <div class="hero-inner">
+    <p class="hero-eyebrow">WordPress Freelance Developer · Trani, Italia</p>
+    <h1 class="hero-title">Trasformo la tua<br>visione in un <em>sito<br>che converte.</em></h1>
+    <p class="hero-sub">Sono Vito. Sviluppo soluzioni WordPress innovative e su misura per la tua attività — con metodologia basata su studio del caso, attenzione ai dettagli e orientamento ai risultati.</p>
+    <div class="hero-cta">
+      <a href="#projects" class="btn-primary">Esplora i progetti</a>
+      <a href="#about" class="btn-ghost">Scopri chi sono →</a>
+    </div>
+    <div class="hero-stats">
+      <div class="stat-item">
+        <div class="stat-num">5<span>+</span></div>
+        <div class="stat-label">Anni di esperienza</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-num">40<span>+</span></div>
+        <div class="stat-label">Plugin &amp; temi padroneggiati</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-num">100<span>%</span></div>
+        <div class="stat-label">Progetti consegnati nei tempi</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-num">24<span>h</span></div>
+        <div class="stat-label">Tempo di risposta garantito</div>
+      </div>
+    </div>
+  </div>
+  <div class="hero-scroll">
+    <div class="scroll-dot"></div>
+    <span>Scroll</span>
+  </div>
+</section>
+
+<div class="section-divider"></div>
+
+<!-- ══ ABOUT ══ -->
+<section id="about">
+  <div class="section-wrap">
+    <div class="about-wrap">
+      <div>
+        <p class="section-label reveal">01 — About me</p>
+        <h2 class="about-heading reveal reveal-delay-1">Non costruisco<br>siti. Costruisco<br><em style="font-style:italic;color:var(--accent-bright)">strumenti per<br>crescere.</em></h2>
+        <div class="about-text reveal reveal-delay-2">
+          <p>Sono Vito, uno sviluppatore WordPress freelance con sede a Trani. Ho iniziato la mia carriera sviluppando temi custom per piccole imprese locali e, nel tempo, ho affinato un metodo che unisce rigore tecnico e visione strategica.</p>
+          <p>Ogni progetto che mi viene affidato inizia con una fase di ascolto profondo: chi sei, cosa vendi, chi è il tuo cliente ideale. Solo dopo mi metto alla tastiera. Questa metodologia — ispirata allo studio del caso — mi permette di costruire soluzioni che non sono solo belle, ma che funzionano davvero.</p>
+          <p>Nel mio percorso ho approfondito ogni aspetto dell'ecosistema WordPress: dai temi custom al performance tuning, dall'integrazione con tool esterni fino alla strategia SEO on-page. Ogni settore affrontato mi ha insegnato qualcosa di nuovo.</p>
+        </div>
+        <div class="about-highlight reveal reveal-delay-3">
+          <p>"Il sito web non è il traguardo. È lo strumento. Il vero obiettivo è far crescere la tua attività."</p>
+        </div>
+      </div>
+      <div>
+        <p class="skills-title reveal">Stack &amp; Competenze</p>
+        <div class="skill-item reveal">
+          <div class="skill-left"><span class="skill-dot"></span><span class="skill-name">WordPress / WooCommerce</span></div>
+          <div style="display:flex;align-items:center;gap:14px"><div class="skill-bar"><div class="skill-fill" data-width="0.95"></div></div><span class="skill-pct">95%</span></div>
+        </div>
+        <div class="skill-item reveal">
+          <div class="skill-left"><span class="skill-dot"></span><span class="skill-name">PHP / MySQL</span></div>
+          <div style="display:flex;align-items:center;gap:14px"><div class="skill-bar"><div class="skill-fill" data-width="0.82"></div></div><span class="skill-pct">82%</span></div>
+        </div>
+        <div class="skill-item reveal">
+          <div class="skill-left"><span class="skill-dot"></span><span class="skill-name">JavaScript / CSS</span></div>
+          <div style="display:flex;align-items:center;gap:14px"><div class="skill-bar"><div class="skill-fill" data-width="0.78"></div></div><span class="skill-pct">78%</span></div>
+        </div>
+        <div class="skill-item reveal">
+          <div class="skill-left"><span class="skill-dot"></span><span class="skill-name">Elementor / ACF / Gutenberg</span></div>
+          <div style="display:flex;align-items:center;gap:14px"><div class="skill-bar"><div class="skill-fill" data-width="0.92"></div></div><span class="skill-pct">92%</span></div>
+        </div>
+        <div class="skill-item reveal">
+          <div class="skill-left"><span class="skill-dot"></span><span class="skill-name">SEO &amp; Performance</span></div>
+          <div style="display:flex;align-items:center;gap:14px"><div class="skill-bar"><div class="skill-fill" data-width="0.75"></div></div><span class="skill-pct">75%</span></div>
+        </div>
+        <div class="skill-item reveal">
+          <div class="skill-left"><span class="skill-dot"></span><span class="skill-name">UI/UX &amp; Strategy</span></div>
+          <div style="display:flex;align-items:center;gap:14px"><div class="skill-bar"><div class="skill-fill" data-width="0.70"></div></div><span class="skill-pct">70%</span></div>
+        </div>
+        <div class="process-section reveal">
+          <p class="process-title">Il mio processo</p>
+          <div class="process-item">
+            <span class="process-num">01</span>
+            <div><div class="process-name">Discovery &amp; Studio del caso</div><div class="process-desc">Analizzo il tuo business, il mercato e i competitor per definire obiettivi chiari e misurabili.</div></div>
+          </div>
+          <div class="process-item">
+            <span class="process-num">02</span>
+            <div><div class="process-name">Strategia &amp; Architettura</div><div class="process-desc">Definisco struttura, contenuto e funzionalità necessarie per raggiungere gli obiettivi del progetto.</div></div>
+          </div>
+          <div class="process-item">
+            <span class="process-num">03</span>
+            <div><div class="process-name">Design &amp; Sviluppo</div><div class="process-desc">Costruisco il sito con cura al design, alle performance e all'esperienza utente utilizzando WordPress.</div></div>
+          </div>
+          <div class="process-item">
+            <span class="process-num">04</span>
+            <div><div class="process-name">Test, Launch &amp; Supporto</div><div class="process-desc">Prima del lancio ogni dettaglio viene testato. Resto poi disponibile per il supporto post-lancio.</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="values-grid">
+      <div class="value-card reveal"><div class="value-icon">◈</div><div class="value-name">Precisione tecnica</div><div class="value-desc">Codice pulito, strutturato e scalabile. Nessun plugin inutile, nessuna scorciatoia che crei problemi in futuro.</div></div>
+      <div class="value-card reveal reveal-delay-1"><div class="value-icon">◉</div><div class="value-name">Orientamento ai risultati</div><div class="value-desc">Ogni scelta — visiva, tecnica o strategica — viene valutata in funzione dell'obiettivo di business del cliente.</div></div>
+      <div class="value-card reveal reveal-delay-2"><div class="value-icon">◎</div><div class="value-name">Comunicazione trasparente</div><div class="value-desc">Aggiornamenti costanti, tempi rispettati e nessuna sorpresa in fattura. Il cliente sa sempre cosa sta succedendo.</div></div>
+      <div class="value-card reveal reveal-delay-3"><div class="value-icon">✦</div><div class="value-name">Apprendimento continuo</div><div class="value-desc">Il web cambia in fretta. Mi aggiorno costantemente per garantire soluzioni moderne e al passo con i tempi.</div></div>
+    </div>
+  </div>
+</section>
+
+<div class="section-divider"></div>
+
+<!-- ══ SERVICES ══ -->
+<section id="services">
+  <div class="section-wrap">
+    <div class="services-header">
+      <div class="reveal">
+        <p class="section-label">02 — Servizi</p>
+        <h2 class="services-heading">Cosa posso<br>fare per <em style="font-style:italic;color:var(--accent-bright)">te.</em></h2>
+      </div>
+      <p class="services-intro reveal reveal-delay-1">Offro una gamma completa di servizi WordPress — dal sito vetrina all'e-commerce complesso, passando per manutenzione e consulenza strategica. Ogni soluzione è pensata su misura per il tuo caso specifico.</p>
+    </div>
+    <div class="services-grid">
+      <div class="service-card reveal">
+        <div class="service-num">01</div>
+        <span class="service-icon">▣</span>
+        <div class="service-name">Siti WordPress su misura</div>
+        <p class="service-desc">Progetto e sviluppo siti web WordPress completamente personalizzati, senza template predefiniti. Ogni dettaglio viene costruito per rispondere alle esigenze specifiche della tua attività e del tuo pubblico target.</p>
+        <ul class="service-features">
+          <li>Design UI/UX personalizzato</li>
+          <li>Tema custom sviluppato da zero</li>
+          <li>SEO on-page ottimizzato</li>
+          <li>Responsive &amp; mobile-first</li>
+          <li>Integrazione CRM e tools</li>
+        </ul>
+      </div>
+      <div class="service-card reveal reveal-delay-1">
+        <div class="service-num">02</div>
+        <span class="service-icon">▤</span>
+        <div class="service-name">E-commerce WooCommerce</div>
+        <p class="service-desc">Realizzo shop online performanti e scalabili con WooCommerce. Dall'architettura del catalogo al checkout ottimizzato, ogni elemento è pensato per massimizzare le conversioni e semplificare la gestione.</p>
+        <ul class="service-features">
+          <li>Catalog &amp; varianti prodotto</li>
+          <li>Gestione magazzino avanzata</li>
+          <li>Gateway di pagamento integrati</li>
+          <li>Checkout ottimizzato per la conv.</li>
+          <li>Pannello admin semplificato</li>
+        </ul>
+      </div>
+      <div class="service-card reveal reveal-delay-2">
+        <div class="service-num">03</div>
+        <span class="service-icon">◧</span>
+        <div class="service-name">Consulenza &amp; Strategia</div>
+        <p class="service-desc">Non sempre hai bisogno di un nuovo sito. Offro sessioni di consulenza per analizzare la tua presenza attuale, identificare i problemi e tracciare una roadmap concreta di miglioramento.</p>
+        <ul class="service-features">
+          <li>Audit SEO &amp; performance</li>
+          <li>Analisi UX e usabilità</li>
+          <li>Roadmap di ottimizzazione</li>
+          <li>Studio della concorrenza</li>
+          <li>Supporto decisionale tecnico</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="section-divider"></div>
+
+<!-- ══ PROJECTS ══ -->
+<section id="projects">
+  <div class="section-wrap">
+    <div class="projects-header reveal">
+      <div>
+        <p class="section-label">03 — Progetti</p>
+        <h2 class="projects-heading">Lavori<br><em style="font-style:italic;color:var(--accent-bright)">selezionati.</em></h2>
+      </div>
+      <p style="color:var(--muted2);max-width:300px;font-size:13px;line-height:1.9;">Una selezione di case study dai progetti più significativi realizzati negli ultimi anni per clienti in vari settori.</p>
+    </div>
+    <div class="project-grid">
+      <div class="project-card reveal">
+        <span class="project-num">01</span>
+        <div>
+          <div class="project-tags"><span class="tag">E-commerce</span><span class="tag">WooCommerce</span><span class="tag">Moda</span></div>
+          <h3 class="project-name">Boutique Adriatica</h3>
+          <p class="project-desc">Un negozio di abbigliamento locale con presenza esclusivamente fisica voleva espandersi online. Ho progettato e sviluppato un e-commerce WooCommerce con 300+ prodotti, gestione magazzino integrata e checkout ottimizzato.</p>
+          <div class="project-meta">
+            <div class="project-meta-item"><div class="project-meta-label">Settore</div><div class="project-meta-value">Fashion &amp; Retail</div></div>
+            <div class="project-meta-item"><div class="project-meta-label">Durata</div><div class="project-meta-value">6 settimane</div></div>
+            <div class="project-meta-item"><div class="project-meta-label">Anno</div><div class="project-meta-value">2024</div></div>
+          </div>
+        </div>
+        <div class="project-right">
+          <span class="project-arrow">↗</span>
+          <div class="project-result"><strong>+340%</strong>vendite online<br>nel primo trimestre</div>
+        </div>
+      </div>
+      <div class="project-card reveal">
+        <span class="project-num">02</span>
+        <div>
+          <div class="project-tags"><span class="tag">Corporate</span><span class="tag">WordPress</span><span class="tag">Legal</span></div>
+          <h3 class="project-name">Studio Legale Prestige</h3>
+          <p class="project-desc">Uno studio legale con tre partner cercava una presenza online autorevole capace di generare nuovi contatti. Sito istituzionale con aree di pratica, form segmentati e SEO locale che ha portato lo studio nella top 3 su Google Maps.</p>
+          <div class="project-meta">
+            <div class="project-meta-item"><div class="project-meta-label">Settore</div><div class="project-meta-value">Professionale / Legal</div></div>
+            <div class="project-meta-item"><div class="project-meta-label">Durata</div><div class="project-meta-value">4 settimane</div></div>
+            <div class="project-meta-item"><div class="project-meta-label">Anno</div><div class="project-meta-value">2024</div></div>
+          </div>
+        </div>
+        <div class="project-right">
+          <span class="project-arrow">↗</span>
+          <div class="project-result"><strong>Top 3</strong>Google Maps<br>Trani — Avvocati</div>
+        </div>
+      </div>
+      <div class="project-card reveal">
+        <span class="project-num">03</span>
+        <div>
+          <div class="project-tags"><span class="tag">Ristorante</span><span class="tag">Booking</span><span class="tag">WordPress</span></div>
+          <h3 class="project-name">Trattoria del Borgo</h3>
+          <p class="project-desc">Una trattoria storica nel centro di Trani voleva ridurre le telefonate per le prenotazioni. Sito con sistema di prenotazione tavoli integrato, menu digitale interattivo e integrazione con Google Maps e TripAdvisor.</p>
+          <div class="project-meta">
+            <div class="project-meta-item"><div class="project-meta-label">Settore</div><div class="project-meta-value">Food &amp; Hospitality</div></div>
+            <div class="project-meta-item"><div class="project-meta-label">Durata</div><div class="project-meta-value">3 settimane</div></div>
+            <div class="project-meta-item"><div class="project-meta-label">Anno</div><div class="project-meta-value">2023</div></div>
+          </div>
+        </div>
+        <div class="project-right">
+          <span class="project-arrow">↗</span>
+          <div class="project-result"><strong>-60%</strong>telefonate grazie<br>alle prenotazioni online</div>
+        </div>
+      </div>
+      <div class="project-card reveal">
+        <span class="project-num">04</span>
+        <div>
+          <div class="project-tags"><span class="tag">Portfolio</span><span class="tag">Performance</span><span class="tag">Creativo</span></div>
+          <h3 class="project-name">Studio Fotografico Luce</h3>
+          <p class="project-desc">Un fotografo professionista aveva bisogno di un portfolio online che mostrasse il lavoro senza penalizzare le performance. Tema custom con gallerie lazy loading, ottimizzazione automatica immagini e preventivo integrato.</p>
+          <div class="project-meta">
+            <div class="project-meta-item"><div class="project-meta-label">Settore</div><div class="project-meta-value">Fotografia</div></div>
+            <div class="project-meta-item"><div class="project-meta-label">Durata</div><div class="project-meta-value">3 settimane</div></div>
+            <div class="project-meta-item"><div class="project-meta-label">Anno</div><div class="project-meta-value">2023</div></div>
+          </div>
+        </div>
+        <div class="project-right">
+          <span class="project-arrow">↗</span>
+          <div class="project-result"><strong>98/100</strong>Google PageSpeed<br>score mobile</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="section-divider"></div>
+
+<!-- ══ CONTACTS ══ -->
+<section id="contatti">
+  <div class="section-wrap">
+    <div class="contatti-wrap">
+      <div>
+        <p class="section-label reveal">04 — Contatti</p>
+        <h2 class="contact-heading reveal reveal-delay-1">Iniziamo a<br>costruire<br><em style="font-style:italic;color:var(--accent-bright)">qualcosa.</em></h2>
+        <p class="contact-text reveal reveal-delay-2">Hai un'idea, un progetto, o vuoi solo capire se posso aiutarti? Scrivimi. La prima consulenza è sempre gratuita e senza impegno — parliamo del tuo obiettivo e vediamo insieme come raggiungerlo.</p>
+        <div class="contact-info-list reveal reveal-delay-3">
+          <a href="mailto:vito@example.com" class="contact-info-item">
+            <div class="ci-icon">✉</div>
+            <div><div class="ci-label">Email</div><div class="ci-value">vito@example.com</div></div>
+          </a>
+          <a href="tel:+393331234567" class="contact-info-item">
+            <div class="ci-icon">◈</div>
+            <div><div class="ci-label">Telefono / WhatsApp</div><div class="ci-value">+39 333 123 4567</div></div>
+          </a>
+          <a href="#" class="contact-info-item">
+            <div class="ci-icon">in</div>
+            <div><div class="ci-label">LinkedIn</div><div class="ci-value">linkedin.com/in/vito-dev</div></div>
+          </a>
+          <a href="#" class="contact-info-item">
+            <div class="ci-icon">⌘</div>
+            <div><div class="ci-label">Sede</div><div class="ci-value">Trani, Puglia — Italia</div></div>
+          </a>
+        </div>
+        <div class="availability-badge reveal">
+          <span class="avail-dot"></span>
+          <span class="avail-text">Disponibile per nuovi progetti — 2026</span>
+        </div>
+      </div>
+      <div class="contact-form reveal">
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Nome</label>
+            <input type="text" class="form-input" placeholder="Mario Rossi">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Email</label>
+            <input type="email" class="form-input" placeholder="mario@azienda.it">
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Azienda / Attività</label>
+          <input type="text" class="form-input" placeholder="Nome azienda (opzionale)">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Tipo di progetto</label>
+          <select class="form-select">
+            <option value="" disabled selected>Seleziona una categoria...</option>
+            <option>Sito vetrina / corporate</option>
+            <option>E-commerce WooCommerce</option>
+            <option>Restyling sito esistente</option>
+            <option>Blog / Content website</option>
+            <option>Consulenza e auditing</option>
+            <option>Altro</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Budget indicativo</label>
+          <select class="form-select">
+            <option value="" disabled selected>Seleziona una fascia...</option>
+            <option>Meno di €1.000</option>
+            <option>€1.000 – €3.000</option>
+            <option>€3.000 – €6.000</option>
+            <option>€6.000 – €10.000</option>
+            <option>Oltre €10.000</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Raccontami il progetto</label>
+          <textarea class="form-textarea" placeholder="Descrivimi la tua attività, il tuo obiettivo e qualsiasi dettaglio utile. Più informazioni mi dai, più posso aiutarti concretamente."></textarea>
+        </div>
+        <div class="form-footer">
+          <a href="#" class="btn-primary">Invia la richiesta</a>
+          <span class="form-note">Rispondo entro 24h lavorative</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ══ FOOTER ══ -->
+<footer>
+  <div class="footer-inner">
+    <div class="footer-top">
+      <div>
+        <div class="footer-logo">Vito<span>.</span></div>
+        <p class="footer-tagline">WordPress freelance developer che costruisce soluzioni web che funzionano davvero per la tua attività.</p>
+        <div class="footer-social">
+          <a href="#" class="social-btn">in</a>
+          <a href="#" class="social-btn">tw</a>
+          <a href="#" class="social-btn">gh</a>
+          <a href="#" class="social-btn">ig</a>
+        </div>
+      </div>
+      <div>
+        <div class="footer-col-title">Navigazione</div>
+        <ul class="footer-links">
+          <li><a href="#home">Home</a></li>
+          <li><a href="#about">About me</a></li>
+          <li><a href="#services">Servizi</a></li>
+          <li><a href="#projects">Progetti</a></li>
+          <li><a href="#contatti">Contatti</a></li>
+        </ul>
+      </div>
+      <div>
+        <div class="footer-col-title">Servizi</div>
+        <ul class="footer-links">
+          <li><a href="#">Siti WordPress</a></li>
+          <li><a href="#">E-commerce</a></li>
+          <li><a href="#">Consulenza SEO</a></li>
+          <li><a href="#">Manutenzione</a></li>
+          <li><a href="#">Audit &amp; Strategy</a></li>
+        </ul>
+      </div>
+      <div>
+        <div class="footer-col-title">Contatti</div>
+        <ul class="footer-links">
+          <li><a href="mailto:vito@example.com">vito@example.com</a></li>
+          <li><a href="tel:+393331234567">+39 333 123 4567</a></li>
+          <li><a href="#">Trani, Puglia</a></li>
+          <li><a href="#">LinkedIn</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>© 2025 Vito — WordPress Developer. Tutti i diritti riservati.</span>
+      <div class="footer-bottom-links">
+        <a href="#">Privacy Policy</a>
+        <a href="#">Cookie Policy</a>
+      </div>
+      <span style="color:var(--faint)">Progettato &amp; sviluppato con intenzione · Trani</span>
+    </div>
+  </div>
+</footer>
+
+<script>
+/* ── CURSOR ── */
+const cursor = document.getElementById('cursor');
+const ring   = document.getElementById('cursorRing');
+let mx=0,my=0,rx=0,ry=0;
+document.addEventListener('mousemove',e=>{mx=e.clientX;my=e.clientY;cursor.style.left=mx+'px';cursor.style.top=my+'px';});
+(function animRing(){rx+=(mx-rx)*.1;ry+=(my-ry)*.1;ring.style.left=rx+'px';ring.style.top=ry+'px';requestAnimationFrame(animRing);})();
+document.querySelectorAll('a,button,.project-card,.service-card,.value-card').forEach(el=>{
+  el.addEventListener('mouseenter',()=>{ring.style.width='52px';ring.style.height='52px';ring.style.borderColor='rgba(61,100,148,0.8)';});
+  el.addEventListener('mouseleave',()=>{ring.style.width='30px';ring.style.height='30px';ring.style.borderColor='rgba(61,100,148,0.5)';});
+});
+
+/* ── DRAWER MENU ── */
+const hamburger     = document.getElementById('hamburger');
+const drawer        = document.getElementById('drawer');
+const drawerOverlay = document.getElementById('drawerOverlay');
+
+function openDrawer(){
+  hamburger.classList.add('active');
+  drawer.classList.add('active');
+  drawerOverlay.classList.add('active');
+  document.body.classList.add('menu-open');
+}
+function closeDrawer(){
+  hamburger.classList.remove('active');
+  drawer.classList.remove('active');
+  drawerOverlay.classList.remove('active');
+  document.body.classList.remove('menu-open');
+}
+
+hamburger.addEventListener('click', ()=> drawer.classList.contains('active') ? closeDrawer() : openDrawer());
+drawerOverlay.addEventListener('click', closeDrawer);
+
+// Close drawer on link click
+document.querySelectorAll('.drawer-link').forEach(link=>{
+  link.addEventListener('click', closeDrawer);
+});
+
+// Close on Escape
+document.addEventListener('keydown', e=>{ if(e.key==='Escape') closeDrawer(); });
+
+/* ── NAVBAR SCROLL ── */
+const navbar=document.getElementById('navbar');
+window.addEventListener('scroll',()=>{navbar.classList.toggle('scrolled',window.scrollY>60);});
+
+/* ── REVEAL ON SCROLL ── */
+const io=new IntersectionObserver(entries=>{
+  entries.forEach(e=>{
+    if(!e.isIntersecting)return;
+    e.target.classList.add('visible');
+    e.target.querySelectorAll('.skill-fill').forEach(bar=>{
+      bar.style.transform=`scaleX(${bar.getAttribute('data-width')||1})`;
+    });
+    io.unobserve(e.target);
+  });
+},{threshold:.12});
+document.querySelectorAll('.reveal').forEach(el=>io.observe(el));
+
+/* ── COUNTER ANIMATION ── */
+const coIO=new IntersectionObserver(entries=>{
+  entries.forEach(e=>{
+    if(!e.isIntersecting)return;
+    const el=e.target;
+    const suffix=el.querySelector('span')?.textContent||'';
+    const target=parseInt(el.textContent)||0;
+    if(!target){coIO.unobserve(el);return;}
+    let cur=0;
+    const step=target/(1500/16);
+    const t=setInterval(()=>{cur=Math.min(cur+step,target);el.innerHTML=Math.floor(cur)+`<span>${suffix}</span>`;if(cur>=target)clearInterval(t);},16);
+    coIO.unobserve(el);
+  });
+},{threshold:.5});
+document.querySelectorAll('.stat-num').forEach(el=>coIO.observe(el));
+</script>
+</body>
+</html>
